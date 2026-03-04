@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>StudioPrint Unlimited</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Anton&family=Bangers&family=Permanent+Marker&family=Press+Start+2P&family=Righteous&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            dark: { 900: '#070707', 800: '#0f0f0f', 700: '#1a1a1a', 600: '#252525' },
+            accent: { DEFAULT: '#8b5cf6', hover: '#7c3aed' }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- React 18 CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel para JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- ImageTracer.js -->
+  <script src="https://unpkg.com/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+  <style>
+    * { scrollbar-width: thin; scrollbar-color: #333 #111; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #555; }
+    .animate-spin { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .glow { box-shadow: 0 0 20px rgba(139, 92, 246, 0.3); }
+    .panel-scroll { max-height: calc(100vh - 180px); overflow-y: auto; }
+  </style>
+</head>
+<body class="bg-[#070707] text-white">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    // ============== ICONOS SVG ==============
+    const Icon = ({ name, size = 16, className = '' }) => {
+      const icons = {
+        upload: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />,
+        download: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
+        loader: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />,
+        sparkles: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />,
+        x: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />,
+        chevronDown: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />,
+        chevronUp: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />,
+        check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />,
+        image: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />,
+        maximize: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />,
+        minimize: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9V4H4m0 0l5 5m6 6v5h5m0 0l-5-5M9 15v5H4m0 0l5-5m6-6V4h5m0 0l-5 5" />,
+        palette: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />,
+        type: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />,
+        sliders: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />,
+        layers: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />,
+        grid: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />,
+        wand: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />,
+        fileText: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
+        trophy: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />,
+        refresh: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />,
+      };
+      return (
+        <svg xmlns="http://www.w3.org/2000/svg" className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          {icons[name]}
+        </svg>
+      );
+    };
+
+    // ============== DATOS: ESTILOS ==============
+    const STYLES = [
+      { id: 0, name: 'Ninguno / Original', type: 'Básico', prompt: '', filter: 'none' },
+      // Sci-Fi & Futurista
+      { id: 1, name: 'Cyberpunk Neón', type: 'Sci-Fi', prompt: 'Ciudad futurista nocturna, luces de neón magenta y cian', filter: 'saturate(1.5) hue-rotate(280deg) contrast(1.2)' },
+      { id: 2, name: 'Steampunk Victoriano', type: 'Sci-Fi', prompt: 'Engranajes de bronce, tonos sepia vintage', filter: 'sepia(0.8) contrast(1.1) brightness(0.9)' },
+      { id: 3, name: 'Biopunk Mutante', type: 'Sci-Fi', prompt: 'Laboratorio, líquido verde fluorescente', filter: 'hue-rotate(90deg) saturate(1.8) brightness(1.1)' },
+      { id: 4, name: 'Solarpunk Utópico', type: 'Sci-Fi', prompt: 'Ciudad ecológica, luz solar dorada', filter: 'brightness(1.2) saturate(1.3) sepia(0.2)' },
+      { id: 5, name: 'Matrix Digital', type: 'Sci-Fi', prompt: 'Código binario verde sobre negro', filter: 'hue-rotate(100deg) saturate(2) contrast(1.5)' },
+      { id: 6, name: 'Holográfico', type: 'Sci-Fi', prompt: 'Efecto holográfico iridiscente', filter: 'hue-rotate(180deg) saturate(1.5) brightness(1.1)' },
+      // Fantasía
+      { id: 7, name: 'Alta Fantasía Épica', type: 'Fantasía', prompt: 'Mundo mágico medieval, castillos', filter: 'saturate(1.4) contrast(1.15) brightness(1.05)' },
+      { id: 8, name: 'Gótico Oscuro', type: 'Fantasía', prompt: 'Atmósfera oscura, catedral gótica', filter: 'grayscale(0.3) contrast(1.3) brightness(0.8)' },
+      { id: 9, name: 'Hada Encantada', type: 'Fantasía', prompt: 'Bosque mágico con luciérnagas', filter: 'saturate(1.2) hue-rotate(20deg) brightness(1.15)' },
+      { id: 10, name: 'Dragón Mítico', type: 'Fantasía', prompt: 'Dragones, fuego y escamas', filter: 'saturate(1.5) hue-rotate(-20deg) contrast(1.2)' },
+      { id: 11, name: 'Élfico Celestial', type: 'Fantasía', prompt: 'Arquitectura élfica, luz etérea', filter: 'brightness(1.2) saturate(0.9) hue-rotate(200deg)' },
+      // Artístico
+      { id: 12, name: 'Impresionismo Monet', type: 'Artístico', prompt: 'Pinceladas suaves, colores pastel', filter: 'saturate(0.8) contrast(0.9) brightness(1.1)' },
+      { id: 13, name: 'Pop Art Warhol', type: 'Artístico', prompt: 'Colores vibrantes, alto contraste', filter: 'saturate(2) contrast(1.4) brightness(1.1)' },
+      { id: 14, name: 'Acuarela Delicada', type: 'Artístico', prompt: 'Efectos de acuarela suaves', filter: 'saturate(0.7) brightness(1.15) contrast(0.85)' },
+      { id: 15, name: 'Óleo Clásico', type: 'Artístico', prompt: 'Textura de pintura al óleo', filter: 'saturate(1.1) contrast(1.2) brightness(0.95)' },
+      { id: 16, name: 'Minimalista Zen', type: 'Artístico', prompt: 'Diseño limpio y simple', filter: 'grayscale(0.5) contrast(1.1)' },
+      { id: 17, name: 'Graffiti Urbano', type: 'Artístico', prompt: 'Street art, spray paint', filter: 'saturate(1.8) contrast(1.3) brightness(1.05)' },
+      // Anime & Manga
+      { id: 18, name: 'Anime Shonen', type: 'Anime', prompt: 'Estilo anime brillante y dinámico', filter: 'saturate(1.4) contrast(1.15) brightness(1.1)' },
+      { id: 19, name: 'Studio Ghibli', type: 'Anime', prompt: 'Colores suaves, atmósfera nostálgica', filter: 'saturate(1.1) brightness(1.1) sepia(0.15)' },
+      { id: 20, name: 'Manga Blanco y Negro', type: 'Anime', prompt: 'Estilo manga clásico', filter: 'grayscale(1) contrast(1.4)' },
+      { id: 21, name: 'Chibi Kawaii', type: 'Anime', prompt: 'Estilo super deformado cute', filter: 'saturate(1.5) brightness(1.15) contrast(1.05)' },
+      // Retro & Vintage
+      { id: 22, name: 'Retro 80s', type: 'Retro', prompt: 'Neones, grid, synthwave', filter: 'saturate(1.6) hue-rotate(300deg) contrast(1.2)' },
+      { id: 23, name: 'Vintage Polaroid', type: 'Retro', prompt: 'Foto antigua con bordes', filter: 'sepia(0.5) contrast(1.1) brightness(0.95)' },
+      { id: 24, name: 'VHS Glitch', type: 'Retro', prompt: 'Distorsión de VHS antiguo', filter: 'hue-rotate(10deg) saturate(1.3) contrast(1.2)' },
+      { id: 25, name: 'Film Noir', type: 'Retro', prompt: 'Cine negro, alto contraste', filter: 'grayscale(1) contrast(1.5) brightness(0.9)' },
+      // Naturaleza
+      { id: 26, name: 'Tropical Vibrante', type: 'Naturaleza', prompt: 'Colores tropicales brillantes', filter: 'saturate(1.6) brightness(1.1) hue-rotate(10deg)' },
+      { id: 27, name: 'Bosque Místico', type: 'Naturaleza', prompt: 'Atmósfera de bosque encantado', filter: 'hue-rotate(80deg) saturate(0.8) brightness(0.9)' },
+      { id: 28, name: 'Aurora Boreal', type: 'Naturaleza', prompt: 'Colores de aurora boreal', filter: 'hue-rotate(160deg) saturate(1.4) brightness(1.1)' },
+      { id: 29, name: 'Atardecer Dorado', type: 'Naturaleza', prompt: 'Luz cálida de atardecer', filter: 'sepia(0.4) saturate(1.3) brightness(1.05)' },
+      { id: 30, name: 'Océano Profundo', type: 'Naturaleza', prompt: 'Azules profundos del océano', filter: 'hue-rotate(200deg) saturate(1.2) brightness(0.85)' },
+    ];
+
+    // ============== DATOS: EFECTOS GLOBALES ==============
+    const GLOBAL_EFFECTS = [
+      { id: 'ef_0', name: 'Sin Efecto', filter: '' },
+      { id: 'ef_1', name: 'Vignette Suave', filter: 'brightness(0.95)' },
+      { id: 'ef_2', name: 'Glow Neón', filter: 'brightness(1.1) saturate(1.3)' },
+      { id: 'ef_3', name: 'Glitch', filter: 'hue-rotate(5deg)' },
+      { id: 'ef_4', name: 'Grain Film', filter: 'contrast(1.05)' },
+      { id: 'ef_5', name: 'Blur Bokeh', filter: 'brightness(1.05)' },
+      { id: 'ef_6', name: 'Duotono Azul', filter: 'hue-rotate(200deg) saturate(0.8)' },
+      { id: 'ef_7', name: 'Duotono Rosa', filter: 'hue-rotate(320deg) saturate(0.9)' },
+      { id: 'ef_8', name: 'Alto Contraste', filter: 'contrast(1.4)' },
+      { id: 'ef_9', name: 'Bajo Contraste', filter: 'contrast(0.8)' },
+      { id: 10, name: 'Invertido', filter: 'invert(1)' },
+      { id: 'ef_11', name: 'Sepia Vintage', filter: 'sepia(0.6)' },
+      { id: 'ef_12', name: 'Frío Polar', filter: 'hue-rotate(180deg) brightness(1.1)' },
+    ];
+
+    // ============== DATOS: ELEMENTOS DE FUSIÓN ==============
+    const FUSION_ELEMENTS = {
+      'Deportes': [
+        { id: 'el_futbol', name: 'Balón de Fútbol', emoji: '⚽' },
+        { id: 'el_basket', name: 'Balón de Basketball', emoji: '🏀' },
+        { id: 'el_tenis', name: 'Raqueta de Tenis', emoji: '🎾' },
+        { id: 'el_boxeo', name: 'Guantes de Boxeo', emoji: '🥊' },
+        { id: 'el_skateboard', name: 'Skateboard', emoji: '🛹' },
+        { id: 'el_surf', name: 'Tabla de Surf', emoji: '🏄' },
+      ],
+      'Animales': [
+        { id: 'el_leon', name: 'León Majestuoso', emoji: '🦁' },
+        { id: 'el_aguila', name: 'Águila Imperial', emoji: '🦅' },
+        { id: 'el_lobo', name: 'Lobo Salvaje', emoji: '🐺' },
+        { id: 'el_dragon', name: 'Dragón Mítico', emoji: '🐉' },
+        { id: 'el_tigre', name: 'Tigre Feroz', emoji: '🐅' },
+        { id: 'el_serpiente', name: 'Serpiente', emoji: '🐍' },
+      ],
+      'Símbolos': [
+        { id: 'el_corona', name: 'Corona Real', emoji: '👑' },
+        { id: 'el_fuego', name: 'Llamas de Fuego', emoji: '🔥' },
+        { id: 'el_rayo', name: 'Rayo Eléctrico', emoji: '⚡' },
+        { id: 'el_estrella', name: 'Estrella', emoji: '⭐' },
+        { id: 'el_alas', name: 'Alas de Ángel', emoji: '🪽' },
+        { id: 'el_espada', name: 'Espadas Cruzadas', emoji: '⚔️' },
+      ],
+      'Naturaleza': [
+        { id: 'el_arbol', name: 'Árbol de Vida', emoji: '🌳' },
+        { id: 'el_montaña', name: 'Montaña Nevada', emoji: '🏔️' },
+        { id: 'el_ola', name: 'Ola del Mar', emoji: '🌊' },
+        { id: 'el_sol', name: 'Sol Radiante', emoji: '☀️' },
+        { id: 'el_luna', name: 'Luna Mística', emoji: '🌙' },
+        { id: 'el_flor', name: 'Flor de Loto', emoji: '🌸' },
+      ],
+      'Tecnología': [
+        { id: 'el_robot', name: 'Robot Mech', emoji: '🤖' },
+        { id: 'el_cohete', name: 'Cohete Espacial', emoji: '🚀' },
+        { id: 'el_circuito', name: 'Circuitos', emoji: '💻' },
+        { id: 'el_engranaje', name: 'Engranajes', emoji: '⚙️' },
+        { id: 'el_atom', name: 'Átomo', emoji: '⚛️' },
+      ],
+      'Música': [
+        { id: 'el_guitarra', name: 'Guitarra Eléctrica', emoji: '🎸' },
+        { id: 'el_micro', name: 'Micrófono', emoji: '🎤' },
+        { id: 'el_notas', name: 'Notas Musicales', emoji: '🎵' },
+        { id: 'el_dj', name: 'DJ Mixer', emoji: '🎧' },
+        { id: 'el_tambor', name: 'Batería', emoji: '🥁' },
+      ],
+      'Geométrico': [
+        { id: 'el_triangulo', name: 'Triángulos', emoji: '🔺' },
+        { id: 'el_circulo', name: 'Círculos', emoji: '⭕' },
+        { id: 'el_hexagono', name: 'Hexágonos', emoji: '⬡' },
+        { id: 'el_mandala', name: 'Mandala', emoji: '☸️' },
+        { id: 'el_fractal', name: 'Fractales', emoji: '❄️' },
+      ],
+      'Cultura': [
+        { id: 'el_samurai', name: 'Máscara Samurai', emoji: '🎭' },
+        { id: 'el_calavera', name: 'Calavera Mexicana', emoji: '💀' },
+        { id: 'el_ojo', name: 'Ojo de Horus', emoji: '👁️' },
+        { id: 'el_ankh', name: 'Cruz Ankh', emoji: '☥' },
+        { id: 'el_yin', name: 'Yin Yang', emoji: '☯️' },
+      ],
+    };
+
+    // ============== DATOS: MARCAS ==============
+    const BRANDS = [
+      { id: 'none', name: 'Sin Marca' },
+      { id: 'br_generic1', name: 'Sport Pro' },
+      { id: 'br_generic2', name: 'Urban Style' },
+      { id: 'br_generic3', name: 'Elite Athletics' },
+      { id: 'br_generic4', name: 'Victory Wear' },
+      { id: 'br_generic5', name: 'Champion Gear' },
+      { id: 'br_generic6', name: 'Street King' },
+      { id: 'br_generic7', name: 'Flex Force' },
+      { id: 'br_generic8', name: 'Prime Active' },
+    ];
+
+    // ============== DATOS: FUENTES ==============
+    const FONTS = [
+      { id: 'fnt_auto', name: 'Automática', family: 'system-ui' },
+      { id: 'fnt_bebas', name: 'Bebas Neue', family: '"Bebas Neue", sans-serif' },
+      { id: 'fnt_montserrat', name: 'Montserrat', family: '"Montserrat", sans-serif' },
+      { id: 'fnt_oswald', name: 'Oswald', family: '"Oswald", sans-serif' },
+      { id: 'fnt_playfair', name: 'Playfair Display', family: '"Playfair Display", serif' },
+      { id: 'fnt_roboto', name: 'Roboto Condensed', family: '"Roboto Condensed", sans-serif' },
+      { id: 'fnt_anton', name: 'Anton', family: '"Anton", sans-serif' },
+      { id: 'fnt_bangers', name: 'Bangers', family: '"Bangers", cursive' },
+      { id: 'fnt_marker', name: 'Permanent Marker', family: '"Permanent Marker", cursive' },
+      { id: 'fnt_press', name: 'Press Start 2P', family: '"Press Start 2P", cursive' },
+      { id: 'fnt_righteous', name: 'Righteous', family: '"Righteous", cursive' },
+    ];
+
+    // ============== COMPONENTE PRINCIPAL ==============
+    function App() {
+      // Estados principales
+      const [previewUrl, setPreviewUrl] = useState(null);
+      const [a4PreviewUrl, setA4PreviewUrl] = useState(null);
+      const [generatedImageUrl, setGeneratedImageUrl] = useState(null);
+
+      // Configuración del diseño
+      const [orientation, setOrientation] = useState('portrait');
+      const [selectedStyleId, setSelectedStyleId] = useState(0);
+      const [selectedColor, setSelectedColor] = useState('#1a1a2e');
+      const [isTransparentBg, setIsTransparentBg] = useState(false);
+      const [selectedEffect, setSelectedEffect] = useState('ef_0');
+      const [selectedBrand, setSelectedBrand] = useState('none');
+      const [customText, setCustomText] = useState('');
+      const [selectedFont, setSelectedFont] = useState('fnt_bebas');
+      const [selectedElements, setSelectedElements] = useState([]);
+      const [customAIPrompt, setCustomAIPrompt] = useState('');
+
+      // UI States
+      const [isFullscreen, setIsFullscreen] = useState(false);
+      const [isProcessing, setIsProcessing] = useState(false);
+      const [activeTab, setActiveTab] = useState('styles');
+      const [expandedCategories, setExpandedCategories] = useState({});
+
+      const fileInputRef = useRef(null);
+      const canvasRef = useRef(null);
+
+      // Verificar si se puede generar
+      const canGenerate = !isProcessing && (
+        previewUrl || 
+        customText.trim() !== '' || 
+        customAIPrompt.trim() !== '' || 
+        selectedElements.length > 0 || 
+        selectedBrand !== 'none' ||
+        selectedStyleId !== 0
+      );
+
+      // Obtener estilo actual
+      const currentStyle = STYLES.find(s => s.id === selectedStyleId) || STYLES[0];
+      const currentEffect = GLOBAL_EFFECTS.find(e => e.id === selectedEffect) || GLOBAL_EFFECTS[0];
+      const currentFont = FONTS.find(f => f.id === selectedFont) || FONTS[0];
+
+      // Procesar a formato A4
+      useEffect(() => {
+        const sourceUrl = generatedImageUrl || previewUrl;
+        if (!sourceUrl) {
+          setA4PreviewUrl(null);
+          return;
+        }
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          const BASE = 1200;
+          const RATIO = 1.4142;
+
+          if (orientation === 'portrait') {
+            canvas.width = BASE;
+            canvas.height = Math.round(BASE * RATIO);
+          } else {
+            canvas.width = Math.round(BASE * RATIO);
+            canvas.height = BASE;
+          }
+
+          // Fondo
+          if (!isTransparentBg) {
+            ctx.fillStyle = selectedColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+
+          // Escalar y centrar imagen
+          const scale = Math.min(
+            (canvas.width * 0.85) / img.width,
+            (canvas.height * 0.85) / img.height
+          );
+          const w = img.width * scale;
+          const h = img.height * scale;
+          const x = (canvas.width - w) / 2;
+          const y = (canvas.height - h) / 2;
+
+          ctx.drawImage(img, x, y, w, h);
+
+          // Agregar texto si existe
+          if (customText.trim()) {
+            ctx.save();
+            const fontSize = Math.round(canvas.width * 0.06);
+            ctx.font = `bold ${fontSize}px ${currentFont.family}`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.8)';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 2;
+            ctx.fillText(customText, canvas.width / 2, canvas.height - 60);
+            ctx.restore();
+          }
+
+          // Agregar elementos seleccionados como emojis decorativos
+          if (selectedElements.length > 0) {
+            ctx.save();
+            const emojiSize = Math.round(canvas.width * 0.08);
+            ctx.font = `${emojiSize}px Arial`;
+            
+            selectedElements.slice(0, 4).forEach((elId, idx) => {
+              let element = null;
+              Object.values(FUSION_ELEMENTS).forEach(cat => {
+                const found = cat.find(e => e.id === elId);
+                if (found) element = found;
+              });
+              
+              if (element) {
+                const positions = [
+                  [50, 50],
+                  [canvas.width - 80, 50],
+                  [50, canvas.height - 80],
+                  [canvas.width - 80, canvas.height - 80]
+                ];
+                ctx.fillText(element.emoji, positions[idx][0], positions[idx][1] + emojiSize);
+              }
+            });
+            ctx.restore();
+          }
+
+          // Agregar marca si está seleccionada
+          if (selectedBrand !== 'none') {
+            ctx.save();
+            const brand = BRANDS.find(b => b.id === selectedBrand);
+            if (brand) {
+              ctx.font = 'bold 24px Arial';
+              ctx.fillStyle = 'rgba(255,255,255,0.7)';
+              ctx.textAlign = 'right';
+              ctx.fillText(brand.name, canvas.width - 30, 40);
+            }
+            ctx.restore();
+          }
+
+          setA4PreviewUrl(canvas.toDataURL('image/png', 1.0));
+        };
+        img.src = sourceUrl;
+      }, [generatedImageUrl, previewUrl, orientation, selectedColor, isTransparentBg, customText, selectedFont, selectedElements, selectedBrand]);
+
+      // Manejar carga de archivo
+      const handleFileUpload = (e) => {
+        const file = e.target?.files?.[0] || e.dataTransfer?.files?.[0];
+        if (file && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            setPreviewUrl(event.target.result);
+            setGeneratedImageUrl(null);
+          };
+          reader.readAsDataURL(file);
+        }
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      };
+
+      // Drag and Drop
+      const handleDrop = (e) => {
+        e.preventDefault();
+        handleFileUpload(e);
+      };
+
+      const handleDragOver = (e) => {
+        e.preventDefault();
+      };
+
+      // Generar diseño con filtros
+      const generateDesign = useCallback(() => {
+        if (!previewUrl && !customAIPrompt.trim()) {
+          alert('Por favor, sube una imagen o escribe un prompt para generar.');
+          return;
+        }
+
+        setIsProcessing(true);
+
+        // Simulamos procesamiento
+        setTimeout(() => {
+          if (previewUrl) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const ctx = canvas.getContext('2d');
+              canvas.width = img.width;
+              canvas.height = img.height;
+
+              // Aplicar filtro del estilo
+              ctx.filter = currentStyle.filter || 'none';
+              
+              // Aplicar filtro del efecto adicional
+              if (currentEffect.filter) {
+                ctx.filter = ctx.filter === 'none' 
+                  ? currentEffect.filter 
+                  : `${ctx.filter} ${currentEffect.filter}`;
+              }
+
+              ctx.drawImage(img, 0, 0);
+              
+              setGeneratedImageUrl(canvas.toDataURL('image/png', 1.0));
+              setIsProcessing(false);
+            };
+            img.src = previewUrl;
+          } else {
+            // Si no hay imagen, crear un diseño con el prompt
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 1200;
+            canvas.height = 1200;
+
+            // Fondo con gradiente basado en el estilo
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, selectedColor);
+            gradient.addColorStop(1, '#000000');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Texto del prompt
+            ctx.save();
+            ctx.font = 'bold 48px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(139, 92, 246, 0.8)';
+            ctx.shadowBlur = 20;
+            
+            const words = customAIPrompt.split(' ');
+            let line = '';
+            let y = canvas.height / 2 - 100;
+            
+            words.forEach(word => {
+              const testLine = line + word + ' ';
+              if (ctx.measureText(testLine).width > canvas.width - 100) {
+                ctx.fillText(line, canvas.width / 2, y);
+                line = word + ' ';
+                y += 60;
+              } else {
+                line = testLine;
+              }
+            });
+            ctx.fillText(line, canvas.width / 2, y);
+            ctx.restore();
+
+            setGeneratedImageUrl(canvas.toDataURL('image/png', 1.0));
+            setIsProcessing(false);
+          }
+        }, 1500);
+      }, [previewUrl, customAIPrompt, currentStyle, currentEffect, selectedColor]);
+
+      // Descargar como JPG
+      const downloadJPG = () => {
+        const sourceUrl = a4PreviewUrl || generatedImageUrl || previewUrl;
+        if (!sourceUrl) return;
+
+        const link = document.createElement('a');
+        link.download = `StudioPrint_${Date.now()}.jpg`;
+        
+        // Convertir a JPG
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          link.href = canvas.toDataURL('image/jpeg', 0.95);
+          link.click();
+        };
+        img.src = sourceUrl;
+      };
+
+      // Descargar como PDF
+      const downloadPDF = () => {
+        const sourceUrl = a4PreviewUrl || generatedImageUrl || previewUrl;
+        if (!sourceUrl || !window.jspdf) return;
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: orientation === 'portrait' ? 'portrait' : 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const img = new Image();
+        img.onload = () => {
+          const pageWidth = pdf.internal.pageSize.getWidth();
+          const pageHeight = pdf.internal.pageSize.getHeight();
+          
+          const imgRatio = img.width / img.height;
+          const pageRatio = pageWidth / pageHeight;
+          
+          let imgWidth, imgHeight;
+          if (imgRatio > pageRatio) {
+            imgWidth = pageWidth;
+            imgHeight = pageWidth / imgRatio;
+          } else {
+            imgHeight = pageHeight;
+            imgWidth = pageHeight * imgRatio;
+          }
+
+          const x = (pageWidth - imgWidth) / 2;
+          const y = (pageHeight - imgHeight) / 2;
+
+          pdf.addImage(img, 'PNG', x, y, imgWidth, imgHeight);
+          pdf.save(`StudioPrint_${Date.now()}.pdf`);
+        };
+        img.src = sourceUrl;
+      };
+
+      // Descargar como SVG (vectorizado)
+      const downloadSVG = () => {
+        const sourceUrl = a4PreviewUrl || generatedImageUrl || previewUrl;
+        if (!sourceUrl || !window.ImageTracer) return;
+
+        window.ImageTracer.imageToSVG(
+          sourceUrl,
+          (svgString) => {
+            const blob = new Blob([svgString], { type: 'image/svg+xml' });
+            const link = document.createElement('a');
+            link.download = `StudioPrint_${Date.now()}.svg`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+          },
+          { ltres: 1, qtres: 1, pathomit: 8 }
+        );
+      };
+
+      // Reset todo
+      const resetAll = () => {
+        setPreviewUrl(null);
+        setA4PreviewUrl(null);
+        setGeneratedImageUrl(null);
+        setSelectedStyleId(0);
+        setSelectedColor('#1a1a2e');
+        setIsTransparentBg(false);
+        setSelectedEffect('ef_0');
+        setSelectedBrand('none');
+        setCustomText('');
+        setSelectedFont('fnt_bebas');
+        setSelectedElements([]);
+        setCustomAIPrompt('');
+      };
+
+      // Toggle elemento
+      const toggleElement = (id) => {
+        setSelectedElements(prev => 
+          prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]
+        );
+      };
+
+      // Toggle categoría
+      const toggleCategory = (cat) => {
+        setExpandedCategories(prev => ({...prev, [cat]: !prev[cat]}));
+      };
+
+      // Agrupar estilos por tipo
+      const stylesByType = STYLES.reduce((acc, style) => {
+        if (!acc[style.type]) acc[style.type] = [];
+        acc[style.type].push(style);
+        return acc;
+      }, {});
+
+      // Obtener color del badge por tipo
+      const getTypeBadgeColor = (type) => {
+        const colors = {
+          'Básico': 'bg-gray-600',
+          'Sci-Fi': 'bg-cyan-600',
+          'Fantasía': 'bg-purple-600',
+          'Artístico': 'bg-pink-600',
+          'Anime': 'bg-red-600',
+          'Retro': 'bg-amber-600',
+          'Naturaleza': 'bg-green-600',
+        };
+        return colors[type] || 'bg-gray-600';
+      };
+
+      return (
+        <div className="min-h-screen bg-[#070707] text-neutral-300 font-sans flex flex-col">
+          {/* Header */}
+          <header className="bg-[#0f0f0f] border-b border-neutral-800 px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-gradient-to-br from-violet-500 to-fuchsia-500 rounded-lg flex items-center justify-center">
+                <Icon name="sparkles" size={18} className="text-white" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-white">StudioPrint Unlimited</h1>
+                <p className="text-[10px] text-neutral-500">Editor de Diseño Profesional</p>
+              </div>
+            </div>
+            <button 
+              onClick={resetAll}
+              className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 transition"
+            >
+              <Icon name="refresh" size={14} />
+              Reiniciar
+            </button>
+          </header>
+
+          {/* Main Content */}
+          <div className="flex-1 flex overflow-hidden">
+            {/* Panel Izquierdo - Controles */}
+            <div className="w-80 bg-[#0a0a0a] border-r border-neutral-800 flex flex-col">
+              {/* Tabs */}
+              <div className="flex border-b border-neutral-800">
+                {[
+                  { id: 'styles', icon: 'palette', label: 'Estilos' },
+                  { id: 'elements', icon: 'layers', label: 'Elementos' },
+                  { id: 'text', icon: 'type', label: 'Texto' },
+                  { id: 'settings', icon: 'sliders', label: 'Config' },
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex-1 py-2.5 text-[10px] flex flex-col items-center gap-1 transition ${
+                      activeTab === tab.id 
+                        ? 'text-violet-400 bg-violet-500/10 border-b-2 border-violet-500' 
+                        : 'text-neutral-500 hover:text-neutral-300'
+                    }`}
+                  >
+                    <Icon name={tab.icon} size={16} />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Panel Content */}
+              <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                {/* Tab: Estilos */}
+                {activeTab === 'styles' && (
+                  <div className="space-y-3">
+                    <div className="text-[10px] text-neutral-500 uppercase tracking-wider">Estilos Artísticos</div>
+                    {Object.entries(stylesByType).map(([type, styles]) => (
+                      <div key={type} className="space-y-1">
+                        <div className={`text-[10px] px-2 py-0.5 rounded inline-block ${getTypeBadgeColor(type)} text-white`}>
+                          {type}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {styles.map(style => (
+                            <button
+                              key={style.id}
+                              onClick={() => setSelectedStyleId(style.id)}
+                              className={`p-2 rounded text-left text-[10px] transition ${
+                                selectedStyleId === style.id
+                                  ? 'bg-violet-600 text-white ring-2 ring-violet-400'
+                                  : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+                              }`}
+                            >
+                              {style.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Efectos Globales */}
+                    <div className="border-t border-neutral-800 pt-3">
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Efecto Global</div>
+                      <select
+                        value={selectedEffect}
+                        onChange={(e) => setSelectedEffect(e.target.value)}
+                        className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-xs text-neutral-300 focus:outline-none focus:border-violet-500"
+                      >
+                        {GLOBAL_EFFECTS.map(ef => (
+                          <option key={ef.id} value={ef.id}>{ef.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab: Elementos */}
+                {activeTab === 'elements' && (
+                  <div className="space-y-2">
+                    <div className="text-[10px] text-neutral-500 uppercase tracking-wider">Elementos de Fusión</div>
+                    <div className="text-[10px] text-violet-400 mb-2">
+                      {selectedElements.length} seleccionados
+                    </div>
+                    {Object.entries(FUSION_ELEMENTS).map(([category, elements]) => (
+                      <div key={category} className="bg-neutral-800/50 rounded overflow-hidden">
+                        <button
+                          onClick={() => toggleCategory(category)}
+                          className="w-full px-3 py-2 flex items-center justify-between text-xs hover:bg-neutral-700/50 transition"
+                        >
+                          <span>{category}</span>
+                          <Icon name={expandedCategories[category] ? 'chevronUp' : 'chevronDown'} size={14} />
+                        </button>
+                        {expandedCategories[category] && (
+                          <div className="px-2 pb-2 grid grid-cols-2 gap-1">
+                            {elements.map(el => (
+                              <button
+                                key={el.id}
+                                onClick={() => toggleElement(el.id)}
+                                className={`p-2 rounded text-[10px] flex items-center gap-2 transition ${
+                                  selectedElements.includes(el.id)
+                                    ? 'bg-violet-600 text-white'
+                                    : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-300'
+                                }`}
+                              >
+                                <span className="text-base">{el.emoji}</span>
+                                <span className="truncate">{el.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                    {/* Marcas */}
+                    <div className="border-t border-neutral-800 pt-3">
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Marca / Logo</div>
+                      <select
+                        value={selectedBrand}
+                        onChange={(e) => setSelectedBrand(e.target.value)}
+                        className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-xs text-neutral-300 focus:outline-none focus:border-violet-500"
+                      >
+                        {BRANDS.map(br => (
+                          <option key={br.id} value={br.id}>{br.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab: Texto */}
+                {activeTab === 'text' && (
+                  <div className="space-y-3">
+                    <div>
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Texto Personalizado</div>
+                      <input
+                        type="text"
+                        value={customText}
+                        onChange={(e) => setCustomText(e.target.value)}
+                        placeholder="Tu texto aquí..."
+                        className="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-violet-500"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Fuente</div>
+                      <select
+                        value={selectedFont}
+                        onChange={(e) => setSelectedFont(e.target.value)}
+                        className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-xs text-neutral-300 focus:outline-none focus:border-violet-500"
+                      >
+                        {FONTS.map(font => (
+                          <option key={font.id} value={font.id}>{font.name}</option>
+                        ))}
+                      </select>
+                      {customText && (
+                        <div 
+                          className="mt-2 p-3 bg-neutral-800 rounded text-center text-lg text-white"
+                          style={{ fontFamily: currentFont.family }}
+                        >
+                          {customText}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t border-neutral-800 pt-3">
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Prompt IA (Opcional)</div>
+                      <textarea
+                        value={customAIPrompt}
+                        onChange={(e) => setCustomAIPrompt(e.target.value)}
+                        placeholder="Describe el diseño que quieres generar..."
+                        rows={3}
+                        className="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-violet-500 resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab: Configuración */}
+                {activeTab === 'settings' && (
+                  <div className="space-y-4">
+                    <div>
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Orientación</div>
+                      <div className="flex gap-2">
+                        {['portrait', 'landscape'].map(o => (
+                          <button
+                            key={o}
+                            onClick={() => setOrientation(o)}
+                            className={`flex-1 py-2 rounded text-xs transition ${
+                              orientation === o
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-400'
+                            }`}
+                          >
+                            {o === 'portrait' ? '📄 Vertical' : '📃 Horizontal'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] text-neutral-500 uppercase tracking-wider mb-2">Color de Fondo</div>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="color"
+                          value={selectedColor}
+                          onChange={(e) => setSelectedColor(e.target.value)}
+                          disabled={isTransparentBg}
+                          className="w-12 h-8 rounded cursor-pointer disabled:opacity-50"
+                        />
+                        <span className="text-xs text-neutral-400">{selectedColor}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="transparent"
+                        checked={isTransparentBg}
+                        onChange={(e) => setIsTransparentBg(e.target.checked)}
+                        className="w-4 h-4 rounded bg-neutral-700 border-neutral-600"
+                      />
+                      <label htmlFor="transparent" className="text-xs text-neutral-400">
+                        Fondo Transparente (PNG)
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Botón Generar */}
+              <div className="p-3 border-t border-neutral-800">
+                <button
+                  onClick={generateDesign}
+                  disabled={!canGenerate}
+                  className={`w-full py-3 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition ${
+                    canGenerate
+                      ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white glow'
+                      : 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                  }`}
+                >
+                  {isProcessing ? (
+                    <>
+                      <Icon name="loader" size={18} className="animate-spin" />
+                      Procesando...
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="sparkles" size={18} />
+                      Generar Diseño
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Centro - Canvas/Preview */}
+            <div className="flex-1 flex flex-col bg-[#0d0d0d]">
+              {/* Área de carga / preview */}
+              <div className="flex-1 flex items-center justify-center p-6">
+                {!previewUrl && !generatedImageUrl ? (
+                  <div
+                    onDrop={handleDrop}
+                    onDragOver={handleDragOver}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full max-w-xl aspect-[3/4] border-2 border-dashed border-neutral-700 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-violet-500 hover:bg-violet-500/5 transition-all"
+                  >
+                    <Icon name="upload" size={48} className="text-neutral-600 mb-4" />
+                    <p className="text-neutral-400 text-sm mb-1">Arrastra una imagen aquí</p>
+                    <p className="text-neutral-600 text-xs">o haz clic para seleccionar</p>
+                    <p className="text-violet-500 text-xs mt-4">PNG, JPG, WEBP</p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </div>
+                ) : (
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    <div 
+                      className={`relative ${orientation === 'portrait' ? 'max-h-full' : 'max-w-full'}`}
+                      style={{ 
+                        aspectRatio: orientation === 'portrait' ? '1/1.4142' : '1.4142/1',
+                        maxHeight: 'calc(100vh - 250px)'
+                      }}
+                    >
+                      <img
+                        src={a4PreviewUrl || generatedImageUrl || previewUrl}
+                        alt="Preview"
+                        className="w-full h-full object-contain rounded-lg shadow-2xl"
+                        style={{
+                          filter: !generatedImageUrl && previewUrl 
+                            ? `${currentStyle.filter} ${currentEffect.filter}`.trim() || 'none'
+                            : 'none'
+                        }}
+                      />
+                      
+                      {/* Botones sobre la imagen */}
+                      <div className="absolute top-3 right-3 flex gap-2">
+                        <button
+                          onClick={() => setIsFullscreen(true)}
+                          className="p-2 bg-black/60 hover:bg-black/80 rounded-lg transition"
+                          title="Pantalla completa"
+                        >
+                          <Icon name="maximize" size={16} className="text-white" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setPreviewUrl(null);
+                            setGeneratedImageUrl(null);
+                            setA4PreviewUrl(null);
+                          }}
+                          className="p-2 bg-black/60 hover:bg-red-600 rounded-lg transition"
+                          title="Eliminar"
+                        >
+                          <Icon name="x" size={16} className="text-white" />
+                        </button>
+                      </div>
+
+                      {/* Badge de estilo aplicado */}
+                      {selectedStyleId !== 0 && (
+                        <div className="absolute bottom-3 left-3 px-3 py-1 bg-violet-600/90 rounded text-xs text-white">
+                          {currentStyle.name}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Barra de descargas */}
+              <div className="p-4 border-t border-neutral-800 bg-[#0a0a0a]">
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    onClick={downloadJPG}
+                    disabled={!a4PreviewUrl && !generatedImageUrl && !previewUrl}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-neutral-800 disabled:text-neutral-500 rounded-lg text-xs font-medium flex items-center gap-2 transition"
+                  >
+                    <Icon name="download" size={14} />
+                    JPG
+                  </button>
+                  <button
+                    onClick={downloadPDF}
+                    disabled={!a4PreviewUrl && !generatedImageUrl && !previewUrl}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-neutral-800 disabled:text-neutral-500 rounded-lg text-xs font-medium flex items-center gap-2 transition"
+                  >
+                    <Icon name="fileText" size={14} />
+                    PDF A4
+                  </button>
+                  <button
+                    onClick={downloadSVG}
+                    disabled={!a4PreviewUrl && !generatedImageUrl && !previewUrl}
+                    className="px-4 py-2 bg-orange-600 hover:bg-orange-500 disabled:bg-neutral-800 disabled:text-neutral-500 rounded-lg text-xs font-medium flex items-center gap-2 transition"
+                  >
+                    <Icon name="wand" size={14} />
+                    SVG Vector
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Modal Fullscreen */}
+          {isFullscreen && (a4PreviewUrl || generatedImageUrl || previewUrl) && (
+            <div 
+              className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-8"
+              onClick={() => setIsFullscreen(false)}
+            >
+              <button 
+                onClick={() => setIsFullscreen(false)}
+                className="absolute top-6 right-6 p-3 bg-neutral-800 hover:bg-neutral-700 rounded-full transition"
+              >
+                <Icon name="x" size={24} className="text-white" />
+              </button>
+              <img
+                src={a4PreviewUrl || generatedImageUrl || previewUrl}
+                alt="Fullscreen Preview"
+                className="max-w-full max-h-full object-contain rounded-lg"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Renderizar aplicación
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
